@@ -50,3 +50,33 @@ jobs:
       - uses: cypress-io/github-action@v6
         with:
           command: npm run test:known-defects
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: known-defects
+          path: reports/
+
+  publish:
+    name: Publish test report to GitHub Pages
+    if: github.ref == 'refs/heads/main' && always()
+    needs: [e2e, known-defects]
+    runs-on: ubuntu-latest
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: results }
+      - name: Build HTML report from JUnit results
+        run: |
+          python3 scripts/junit_report.py --out site/index.html \
+            --title "Washr OS" \
+            --subtitle "Cypress end-to-end suite for a laundry-business SaaS: sign-in, sign-up rules, password reset, and failure modes simulated with cy.intercept." \
+            --group "Chrome=results/cypress-chrome/**/*.xml" \
+            --group "Firefox=results/cypress-firefox/**/*.xml" \
+            --group "Edge=results/cypress-edge/**/*.xml" \
+            --group "Known defects=results/known-defects/**/*.xml" \
+            --known "DEF-006"
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+      - uses: actions/deploy-pages@v4
